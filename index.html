@@ -79,13 +79,15 @@
         width: 300px;
       }
 
-      #controls {
-        display: inline-block;
-        float: right;
-        vertical-align: top;
-        margin-top: 30px;
-        margin-right: 20px;
-      }
+#controls {
+  display: inline-block;
+  float: right;
+  vertical-align: top;
+  margin-top: 30px;
+  margin-right: 20px;
+  position: relative;
+  z-index: 1000;
+}
 
       #output {
         width: 100%;
@@ -1584,6 +1586,12 @@
       var joyKnob = document.getElementById('joystickKnob');
       var sweepZone = document.getElementById('sweepZone');
       var canvasEl = document.getElementById('canvas');
+var controlsEl = document.getElementById('controls');
+['pointerdown', 'touchstart', 'mousedown'].forEach(function(evt) {
+  controlsEl.addEventListener(evt, function(e) {
+    e.stopPropagation();
+  }, { passive: true });
+});
       var joyActiveId = null;
       var sweepActiveId = null;
       var sweepLastX = 0;
