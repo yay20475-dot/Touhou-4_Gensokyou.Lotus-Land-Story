@@ -79,15 +79,13 @@
         width: 300px;
       }
 
-#controls {
-  display: inline-block;
-  float: right;
-  vertical-align: top;
-  margin-top: 30px;
-  margin-right: 20px;
-  position: relative;
-  z-index: 1000;
-}
+      #controls {
+        display: inline-block;
+        float: right;
+        vertical-align: top;
+        margin-top: 30px;
+        margin-right: 20px;
+      }
 
       #output {
         width: 100%;
@@ -180,15 +178,6 @@
       #toggleCtrlWrap label {
         margin-left: 12px;
         cursor: pointer;
-      }
-      .sweep-zone {
-        position: fixed;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        pointer-events: auto;
-        display: none;
-        touch-action: none;
       }
     </style>
   </head>
@@ -1294,12 +1283,13 @@
   <label><input type="checkbox" id="lowFps2" onchange="updateFpsScale()">Low FPS 2</label>
   <label><input type="checkbox" id="lowFps3" onchange="updateFpsScale()">Low FPS 3</label>
   <label><input type="checkbox" id="highFps" onchange="updateFpsScale()">High FPS</label>
-  <span><input type="button" value="Fullscreen" onclick="Module.requestFullscreen(false, false)"></span>
+  <span><input type="button" value="Fullscreen" onclick="Module.requestFullscreen(document.getElementById('pointerLock').checked, 
+                                                                            document.getElementById('resize').checked)">
+  </span>
   <div id="toggleCtrlWrap">
-    <label id="autoShiftLabel"><input type="checkbox" id="autoShift" onchange="toggleAutoKey(16, this.checked)">Auto Shift</label>
-    <label id="autoZLabel"><input type="checkbox" id="autoZ" onchange="toggleAutoKey(90, this.checked)">Auto Z</label>
-    <label id="joyLabel"><input type="checkbox" id="useJoystick" onchange="setCtrlMode('joy', this.checked)">Joystick</label>
-    <label id="sweepLabel"><input type="checkbox" id="useSweep" onchange="setCtrlMode('sweep', this.checked)">Sweep</label>
+    <label><input type="checkbox" id="autoShift" onchange="toggleAutoKey(16, this.checked)">Auto Shift</label>
+    <label><input type="checkbox" id="autoZ" onchange="toggleAutoKey(90, this.checked)">Auto Z</label>
+    <label id="joyLabel"><input type="checkbox" id="useJoystick" onchange="toggleCtrlMode(this.checked)">Joystick</label>
   </div>
 </span>
 
@@ -1314,16 +1304,15 @@
     <textarea id="output" rows="8"></textarea>
 
 	<div id="softkbd" class="softkbd">
-   <div id="sweepZone" class="sweep-zone"></div>
 	  <div id="dpadControls" class="dpad-controls">
 	    <input type="button" value="^" style="left:110px; top:0px;" onpointerdown="kd(this, 38);" onpointerup="ku(this, 38);" onpointerleave="ku(this, 38);" onpointercancel="ku(this, 38);">
 	    <input type="button" value="<" style="left:0px; top:90px;" onpointerdown="kd(this, 37);" onpointerup="ku(this, 37);" onpointerleave="ku(this, 37);" onpointercancel="ku(this, 37);">
 	    <input type="button" value=">" style="left:220px; top:90px;" onpointerdown="kd(this, 39);" onpointerup="ku(this, 39);" onpointerleave="ku(this, 39);" onpointercancel="ku(this, 39);">
 	    <input type="button" value="v" style="left:110px; top:180px;" onpointerdown="kd(this, 40);" onpointerup="ku(this, 40);" onpointerleave="ku(this, 40);" onpointercancel="ku(this, 40);">
 	  </div>
-   <div id="joystickZone" class="joystick-zone">
-     <div id="joystickKnob" class="joystick-knob"></div>
-   </div>
+	  <div id="joystickZone" class="joystick-zone">
+	    <div id="joystickKnob" class="joystick-knob"></div>
+	  </div>
 	  <div class="action-controls">
 	    <input type="button" class="btn-sm" value="Esc" style="left:0px; top:0px;" onpointerdown="kd(this, 27);" onpointerup="ku(this, 27);" onpointerleave="ku(this, 27);" onpointercancel="ku(this, 27);">
 	    <input type="button" id="btnShift" class="btn-sm" value="Shift" style="left:120px; top:0px;" onpointerdown="kd(this, 16);" onpointerup="ku(this, 16);" onpointerleave="ku(this, 16);" onpointercancel="ku(this, 16);">
@@ -1538,19 +1527,30 @@
         }
       }
 
+      function toggleAutoKey(keyCode, isAuto) {
+        autoState[keyCode] = isAuto;
+        var btnEl = keyCode === 90 ? document.getElementById("btnZ") : document.getElementById("btnShift");
+        if (isAuto) {
+          kd(btnEl, keyCode);
+        } else {
+          ku(btnEl, keyCode);
+        }
+      }
+
       function isFullScreen() {
         return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
       }
 
       function updateToggleVisibility() {
         var joyEl = document.getElementById('joyLabel');
-        var sweepEl = document.getElementById('sweepLabel');
         var shiftEl = document.getElementById('autoShiftLabel');
         var zEl = document.getElementById('autoZLabel');
 
-        var hideMode = isFullScreen() || gameStarted;
-        if (joyEl) joyEl.style.display = hideMode ? 'none' : 'inline-block';
-        if (sweepEl) sweepEl.style.display = hideMode ? 'none' : 'inline-block';
+        if (isFullScreen() || gameStarted) {
+          if (joyEl) joyEl.style.display = 'none';
+        } else {
+          if (joyEl) joyEl.style.display = 'inline-block';
+        }
 
         if (gameStarted) {
           if (shiftEl) shiftEl.style.display = 'inline-block';
@@ -1584,48 +1584,24 @@
       var dpadEl = document.getElementById('dpadControls');
       var joyZone = document.getElementById('joystickZone');
       var joyKnob = document.getElementById('joystickKnob');
-      var sweepZone = document.getElementById('sweepZone');
       var canvasEl = document.getElementById('canvas');
-var controlsEl = document.getElementById('controls');
-['pointerdown', 'touchstart', 'mousedown'].forEach(function(evt) {
-  controlsEl.addEventListener(evt, function(e) {
-    e.stopPropagation();
-  }, { passive: true });
-});
       var joyActiveId = null;
-      var sweepActiveId = null;
-      var sweepLastX = 0;
-      var sweepLastY = 0;
-      var sweepKeys = { 37: false, 38: false, 39: false, 40: false };
       var joyKeys = { 37: false, 38: false, 39: false, 40: false };
 
-      function setCtrlMode(mode, checked) {
-        var joyCb = document.getElementById('useJoystick');
-        var sweepCb = document.getElementById('useSweep');
-        resetJoystick();
-        resetSweep();
-        joyZone.style.display = 'none';
-        sweepZone.style.display = 'none';
-        dpadEl.style.display = 'block';
-
-        if (mode === 'joy') {
-          if (sweepCb) sweepCb.checked = false;
-          if (checked) {
-            dpadEl.style.display = 'none';
-            joyZone.style.display = 'block';
-          }
-        } else if (mode === 'sweep') {
-          if (joyCb) joyCb.checked = false;
-          if (checked) {
-            dpadEl.style.display = 'none';
-            sweepZone.style.display = 'block';
-          }
+      function toggleCtrlMode(isJoy) {
+        if (isJoy) {
+          dpadEl.style.display = 'none';
+          joyZone.style.display = 'block';
+        } else {
+          resetJoystick();
+          joyZone.style.display = 'none';
+          dpadEl.style.display = 'block';
         }
       }
 
-      function setDirKey(stateObj, code, pressed) {
-        if (stateObj[code] !== pressed) {
-          stateObj[code] = pressed;
+      function setJoyKey(code, pressed) {
+        if (joyKeys[code] !== pressed) {
+          joyKeys[code] = pressed;
           __triggerEvent(canvasEl, pressed ? 'keydown' : 'keyup', code);
         }
       }
@@ -1633,18 +1609,10 @@ var controlsEl = document.getElementById('controls');
       function resetJoystick() {
         joyActiveId = null;
         joyKnob.style.transform = 'translate(0px, 0px)';
-        setDirKey(joyKeys, 37, false);
-        setDirKey(joyKeys, 38, false);
-        setDirKey(joyKeys, 39, false);
-        setDirKey(joyKeys, 40, false);
-      }
-
-      function resetSweep() {
-        sweepActiveId = null;
-        setDirKey(sweepKeys, 37, false);
-        setDirKey(sweepKeys, 38, false);
-        setDirKey(sweepKeys, 39, false);
-        setDirKey(sweepKeys, 40, false);
+        setJoyKey(37, false);
+        setJoyKey(38, false);
+        setJoyKey(39, false);
+        setJoyKey(40, false);
       }
 
       function handleJoystickMove(clientX, clientY) {
@@ -1659,10 +1627,10 @@ var controlsEl = document.getElementById('controls');
 
         if (dist < dead) {
           joyKnob.style.transform = 'translate(0px, 0px)';
-          setDirKey(joyKeys, 37, false);
-          setDirKey(joyKeys, 38, false);
-          setDirKey(joyKeys, 39, false);
-          setDirKey(joyKeys, 40, false);
+          setJoyKey(37, false);
+          setJoyKey(38, false);
+          setJoyKey(39, false);
+          setJoyKey(40, false);
           return;
         }
 
@@ -1677,10 +1645,10 @@ var controlsEl = document.getElementById('controls');
         var dir = Math.round(snapAngle / (Math.PI / 4));
         if (dir < 0) dir += 8;
 
-        setDirKey(joyKeys, 39, dir === 0 || dir === 1 || dir === 7);
-        setDirKey(joyKeys, 40, dir === 1 || dir === 2 || dir === 3);
-        setDirKey(joyKeys, 37, dir === 3 || dir === 4 || dir === 5);
-        setDirKey(joyKeys, 38, dir === 5 || dir === 6 || dir === 7);
+        setJoyKey(39, dir === 0 || dir === 1 || dir === 7);
+        setJoyKey(40, dir === 1 || dir === 2 || dir === 3);
+        setJoyKey(37, dir === 3 || dir === 4 || dir === 5);
+        setJoyKey(38, dir === 5 || dir === 6 || dir === 7);
       }
 
       joyZone.addEventListener('pointerdown', function(e) {
@@ -1704,50 +1672,8 @@ var controlsEl = document.getElementById('controls');
 
       joyZone.addEventListener('pointerup', endJoystick);
       joyZone.addEventListener('pointercancel', endJoystick);
-
-      sweepZone.addEventListener('pointerdown', function(e) {
-        e.stopPropagation();
-        sweepActiveId = e.pointerId;
-        sweepLastX = e.clientX;
-        sweepLastY = e.clientY;
-        sweepZone.setPointerCapture(e.pointerId);
-      });
-
-      sweepZone.addEventListener('pointermove', function(e) {
-        if (e.pointerId !== sweepActiveId) return;
-        var dx = e.clientX - sweepLastX;
-        var dy = e.clientY - sweepLastY;
-        var thresh = 4;
-
-        if (Math.hypot(dx, dy) < thresh) {
-          setDirKey(sweepKeys, 37, false);
-          setDirKey(sweepKeys, 38, false);
-          setDirKey(sweepKeys, 39, false);
-          setDirKey(sweepKeys, 40, false);
-          return;
-        }
-
-        sweepLastX = e.clientX;
-        sweepLastY = e.clientY;
-
-        var angle = Math.atan2(dy, dx);
-        var dir = Math.round(angle / (Math.PI / 4));
-        if (dir < 0) dir += 8;
-
-        setDirKey(sweepKeys, 39, dir === 0 || dir === 1 || dir === 7);
-        setDirKey(sweepKeys, 40, dir === 1 || dir === 2 || dir === 3);
-        setDirKey(sweepKeys, 37, dir === 3 || dir === 4 || dir === 5);
-        setDirKey(sweepKeys, 38, dir === 5 || dir === 6 || dir === 7);
-      });
-
-      function endSweep(e) {
-        if (e.pointerId === sweepActiveId) {
-          resetSweep();
-        }
-      }
-
-      sweepZone.addEventListener('pointerup', endSweep);
-      sweepZone.addEventListener('pointercancel', endSweep);
+      document.addEventListener('fullscreenchange', updateToggleVisibility);
+      document.addEventListener('webkitfullscreenchange', updateToggleVisibility);
 
       document.getElementById('softkbd').addEventListener("touchstart", function(e){
         e.preventDefault();
