@@ -181,13 +181,9 @@
       }
       .sweep-zone {
         position: fixed;
-        left: 16px;
-        bottom: 16px;
-        width: 350px;
-        height: 310px;
-        border: 3px dashed #888;
-        border-radius: 16px;
-        background: rgba(34, 34, 34, 0.25);
+        inset: 0;
+        width: 100%;
+        height: 100%;
         pointer-events: auto;
         display: none;
         touch-action: none;
@@ -1316,6 +1312,7 @@
     <textarea id="output" rows="8"></textarea>
 
 	<div id="softkbd" class="softkbd">
+   <div id="sweepZone" class="sweep-zone"></div>
 	  <div id="dpadControls" class="dpad-controls">
 	    <input type="button" value="^" style="left:110px; top:0px;" onpointerdown="kd(this, 38);" onpointerup="ku(this, 38);" onpointerleave="ku(this, 38);" onpointercancel="ku(this, 38);">
 	    <input type="button" value="<" style="left:0px; top:90px;" onpointerdown="kd(this, 37);" onpointerup="ku(this, 37);" onpointerleave="ku(this, 37);" onpointercancel="ku(this, 37);">
@@ -1325,7 +1322,6 @@
    <div id="joystickZone" class="joystick-zone">
      <div id="joystickKnob" class="joystick-knob"></div>
    </div>
-   <div id="sweepZone" class="sweep-zone"></div>
 	  <div class="action-controls">
 	    <input type="button" class="btn-sm" value="Esc" style="left:0px; top:0px;" onpointerdown="kd(this, 27);" onpointerup="ku(this, 27);" onpointerleave="ku(this, 27);" onpointercancel="ku(this, 27);">
 	    <input type="button" id="btnShift" class="btn-sm" value="Shift" style="left:120px; top:0px;" onpointerdown="kd(this, 16);" onpointerup="ku(this, 16);" onpointerleave="ku(this, 16);" onpointercancel="ku(this, 16);">
