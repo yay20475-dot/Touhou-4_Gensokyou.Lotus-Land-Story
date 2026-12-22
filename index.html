@@ -1287,9 +1287,8 @@
                                                                             document.getElementById('resize').checked)">
   </span>
   <div id="toggleCtrlWrap">
-    <label id="autoDeathbombLabel"><input type="checkbox" id="autoDeathbomb" onchange="toggleAutoDeathbomb(this.checked)">Auto Deathbomb</label>
-    <label id="autoShiftLabel"><input type="checkbox" id="autoShift" onchange="toggleAutoKey(16, this.checked)">Auto Shift</label>
-    <label id="autoZLabel"><input type="checkbox" id="autoZ" onchange="toggleAutoKey(90, this.checked)">Auto Z</label>
+    <label><input type="checkbox" id="autoShift" onchange="toggleAutoKey(16, this.checked)">Auto Shift</label>
+    <label><input type="checkbox" id="autoZ" onchange="toggleAutoKey(90, this.checked)">Auto Z</label>
     <label id="joyLabel"><input type="checkbox" id="useJoystick" onchange="toggleCtrlMode(this.checked)">Joystick</label>
   </div>
 </span>
@@ -1534,7 +1533,6 @@
 
       function updateToggleVisibility() {
         var joyEl = document.getElementById('joyLabel');
-        var dbEl = document.getElementById('autoDeathbombLabel');
         var shiftEl = document.getElementById('autoShiftLabel');
         var zEl = document.getElementById('autoZLabel');
 
@@ -1545,15 +1543,13 @@
         }
 
         if (gameStarted) {
-          if (dbEl) dbEl.style.display = 'inline-block';
           if (shiftEl) shiftEl.style.display = 'inline-block';
           if (zEl) zEl.style.display = 'inline-block';
         } else {
-          if (dbEl) dbEl.style.display = 'none';
           if (shiftEl) shiftEl.style.display = 'none';
           if (zEl) zEl.style.display = 'none';
         }
-	  }
+      }
 
       window.addEventListener('keydown', function(e) {
         if (!gameStarted && (e.keyCode === 90 || e.keyCode === 32)) {
@@ -1677,95 +1673,14 @@
       }, {passive: false});
     </script>
     <script type="text/javascript">
-      var autoDeathbombEnabled = false;
-      var dbAnalyser = null;
-      var dbDataArray = null;
-      var dbLoopId = null;
-      var lastBombTime = 0;
-      var audioContexts = [];
-      var dbMatchFrames = 0;
-      var dbLastSeen = 0;
-      var dbWasDetected = false;
-
-      function initAudioAnalyser() {
-        if (dbAnalyser || audioContexts.length === 0) return;
-        try {
-          var ctx = audioContexts[0];
-          var analyser = ctx.createAnalyser();
-          analyser.fftSize = 1024;
-          analyser.smoothingTimeConstant = 0.1;
-          dbAnalyser = analyser;
-          dbDataArray = new Uint8Array(analyser.frequencyBinCount);
-
-          var origConnect = AudioNode.prototype.connect;
-          AudioNode.prototype.connect = function(dest) {
-            if (dest === ctx.destination && this !== analyser) {
-              origConnect.call(this, analyser);
-            }
-            return origConnect.apply(this, arguments);
-          };
-        } catch (e) {}
-      }
-
-      function toggleAutoDeathbomb(enabled) {
-        autoDeathbombEnabled = enabled;
-        if (enabled) {
-          initAudioAnalyser();
-          if (!dbLoopId) startDeathbombMonitor();
-        } else {
-          dbMatchFrames = 0;
-          dbWasDetected = false;
-        }
-      }
-
-      function triggerDeathbombX() {
-        var now = origPerfNow();
-        if (now - lastBombTime < 1200) return;
-        lastBombTime = now;
-
-        var canvas = document.getElementById("canvas");
-        __triggerEvent(canvas, "keydown", 88);
-        setTimeout(function() {
-          __triggerEvent(canvas, "keyup", 88);
-        }, 80);
-      }
-
-      function startDeathbombMonitor() {
-        function checkAudio() {
-          if (!autoDeathbombEnabled) {
-            dbLoopId = null;
-            return;
-          }
-          dbLoopId = requestAnimationFrame(checkAudio);
-          if (!dbAnalyser) return;
-
-          dbAnalyser.getByteFrequencyData(dbDataArray);
-          var tone = (dbDataArray[3] + dbDataArray[4] + dbDataArray[5]) / 3;
-          var side = (dbDataArray[1] + dbDataArray[2] + dbDataArray[6] + dbDataArray[7] + dbDataArray[8] + dbDataArray[9]) / 6;
-          var matched = tone > 125 && tone - side > 28;
-          var now = origPerfNow();
-
-          if (matched) {
-            dbLastSeen = now;
-            dbMatchFrames++;
-            if (dbMatchFrames >= 2 && !dbWasDetected) {
-              dbWasDetected = true;
-              triggerDeathbombX();
-            }
-          } else {
-            dbMatchFrames = 0;
-            if (dbWasDetected && now - dbLastSeen > 180) dbWasDetected = false;
-          }
-        }
-        checkAudio();
-      }
 
       (function() {
+        var contexts = [];
         var OrigAudioContext = window.AudioContext || window.webkitAudioContext;
         if (OrigAudioContext) {
           var WrappedAudioContext = function(options) {
             var ctx = new OrigAudioContext(options);
-            audioContexts.push(ctx);
+            contexts.push(ctx);
             return ctx;
           };
           WrappedAudioContext.prototype = OrigAudioContext.prototype;
@@ -1776,7 +1691,7 @@
         }
 
         function unlockAudio() {
-          audioContexts.forEach(function(ctx) {
+          contexts.forEach(function(ctx) {
             if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
               ctx.resume();
             }
