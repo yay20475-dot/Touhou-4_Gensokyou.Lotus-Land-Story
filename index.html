@@ -1287,8 +1287,9 @@
                                                                             document.getElementById('resize').checked)">
   </span>
   <div id="toggleCtrlWrap">
-    <label><input type="checkbox" id="autoShift" onchange="toggleAutoKey(16, this.checked)">Auto Shift</label>
-    <label><input type="checkbox" id="autoZ" onchange="toggleAutoKey(90, this.checked)">Auto Z</label>
+    <label id="autoDeathbombLabel"><input type="checkbox" id="autoDeathbomb" onchange="toggleAutoDeathbomb(this.checked)">Auto Deathbomb</label>
+    <label id="autoShiftLabel"><input type="checkbox" id="autoShift" onchange="toggleAutoKey(16, this.checked)">Auto Shift</label>
+    <label id="autoZLabel"><input type="checkbox" id="autoZ" onchange="toggleAutoKey(90, this.checked)">Auto Z</label>
     <label id="joyLabel"><input type="checkbox" id="useJoystick" onchange="toggleCtrlMode(this.checked)">Joystick</label>
   </div>
 </span>
@@ -1533,6 +1534,7 @@
 
       function updateToggleVisibility() {
         var joyEl = document.getElementById('joyLabel');
+        var dbEl = document.getElementById('autoDeathbombLabel');
         var shiftEl = document.getElementById('autoShiftLabel');
         var zEl = document.getElementById('autoZLabel');
 
@@ -1543,13 +1545,14 @@
         }
 
         if (gameStarted) {
+          if (dbEl) dbEl.style.display = 'inline-block';
           if (shiftEl) shiftEl.style.display = 'inline-block';
           if (zEl) zEl.style.display = 'inline-block';
         } else {
+          if (dbEl) dbEl.style.display = 'none';
           if (shiftEl) shiftEl.style.display = 'none';
           if (zEl) zEl.style.display = 'none';
         }
-      }
 
       window.addEventListener('keydown', function(e) {
         if (!gameStarted && (e.keyCode === 90 || e.keyCode === 32)) {
@@ -1673,6 +1676,65 @@
       }, {passive: false});
     </script>
     <script type="text/javascript">
+      var autoDeathbombEnabled = false;
+      var dbAnalyser = null;
+      var dbDataArray = null;
+      var dbLoopId = null;
+      var lastBombTime = 0;
+
+      function toggleAutoDeathbomb(enabled) {
+        autoDeathbombEnabled = enabled;
+        if (enabled && !dbLoopId) {
+          startDeathbombMonitor();
+        }
+      }
+
+      function triggerDeathbombX() {
+        var now = origPerfNow();
+        if (now - lastBombTime < 1200) return;
+        lastBombTime = now;
+
+        var canvas = document.getElementById("canvas");
+        __triggerEvent(canvas, "keydown", 88);
+
+        setTimeout(function() {
+          __triggerEvent(canvas, "keyup", 88);
+        }, 80);
+      }
+
+      function startDeathbombMonitor() {
+        function checkAudio() {
+          dbLoopId = requestAnimationFrame(checkAudio);
+          if (!autoDeathbombEnabled || !dbAnalyser) return;
+
+          dbAnalyser.getByteFrequencyData(dbDataArray);
+          var sampleRate = dbAnalyser.context.sampleRate;
+          var binSize = sampleRate / dbAnalyser.fftSize;
+
+          var startBin = Math.floor(2800 / binSize);
+          var endBin = Math.floor(4200 / binSize);
+          var peakVal = 0;
+          var lowMidSum = 0;
+          var lowMidCount = 0;
+
+          for (var i = Math.floor(200 / binSize); i < Math.floor(1500 / binSize); i++) {
+            lowMidSum += dbDataArray[i];
+            lowMidCount++;
+          }
+          var avgLowMid = lowMidCount > 0 ? (lowMidSum / lowMidCount) : 0;
+
+          for (var j = startBin; j <= endBin; j++) {
+            if (dbDataArray[j] > peakVal) {
+              peakVal = dbDataArray[j];
+            }
+          }
+
+          if (peakVal > 185 && (peakVal - avgLowMid) > 75) {
+            triggerDeathbombX();
+          }
+        }
+        checkAudio();
+      }
 
       (function() {
         var contexts = [];
@@ -1681,6 +1743,23 @@
           var WrappedAudioContext = function(options) {
             var ctx = new OrigAudioContext(options);
             contexts.push(ctx);
+            
+            try {
+              var analyser = ctx.createAnalyser();
+              analyser.fftSize = 1024;
+              analyser.smoothingTimeConstant = 0.15;
+              dbAnalyser = analyser;
+              dbDataArray = new Uint8Array(analyser.frequencyBinCount);
+
+              var origConnect = AudioNode.prototype.connect;
+              AudioNode.prototype.connect = function(dest) {
+                if (dest === ctx.destination && this !== analyser) {
+                  origConnect.call(this, analyser);
+                }
+                return origConnect.apply(this, arguments);
+              };
+            } catch (e) {}
+
             return ctx;
           };
           WrappedAudioContext.prototype = OrigAudioContext.prototype;
