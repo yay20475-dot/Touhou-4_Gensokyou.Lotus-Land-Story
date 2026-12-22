@@ -1681,11 +1681,33 @@
       var dbDataArray = null;
       var dbLoopId = null;
       var lastBombTime = 0;
+      var audioContexts = [];
+
+      function initAudioAnalyser() {
+        if (dbAnalyser || audioContexts.length === 0) return;
+        try {
+          var ctx = audioContexts[0];
+          var analyser = ctx.createAnalyser();
+          analyser.fftSize = 1024;
+          analyser.smoothingTimeConstant = 0.15;
+          dbAnalyser = analyser;
+          dbDataArray = new Uint8Array(analyser.frequencyBinCount);
+
+          var origConnect = AudioNode.prototype.connect;
+          AudioNode.prototype.connect = function(dest) {
+            if (dest === ctx.destination && this !== analyser) {
+              origConnect.call(this, analyser);
+            }
+            return origConnect.apply(this, arguments);
+          };
+        } catch (e) {}
+      }
 
       function toggleAutoDeathbomb(enabled) {
         autoDeathbombEnabled = enabled;
-        if (enabled && !dbLoopId) {
-          startDeathbombMonitor();
+        if (enabled) {
+          initAudioAnalyser();
+          if (!dbLoopId) startDeathbombMonitor();
         }
       }
 
@@ -1704,8 +1726,12 @@
 
       function startDeathbombMonitor() {
         function checkAudio() {
+          if (!autoDeathbombEnabled) {
+            dbLoopId = null;
+            return;
+          }
           dbLoopId = requestAnimationFrame(checkAudio);
-          if (!autoDeathbombEnabled || !dbAnalyser) return;
+          if (!dbAnalyser) return;
 
           dbAnalyser.getByteFrequencyData(dbDataArray);
           var sampleRate = dbAnalyser.context.sampleRate;
@@ -1737,29 +1763,11 @@
       }
 
       (function() {
-        var contexts = [];
         var OrigAudioContext = window.AudioContext || window.webkitAudioContext;
         if (OrigAudioContext) {
           var WrappedAudioContext = function(options) {
             var ctx = new OrigAudioContext(options);
-            contexts.push(ctx);
-            
-            try {
-              var analyser = ctx.createAnalyser();
-              analyser.fftSize = 1024;
-              analyser.smoothingTimeConstant = 0.15;
-              dbAnalyser = analyser;
-              dbDataArray = new Uint8Array(analyser.frequencyBinCount);
-
-              var origConnect = AudioNode.prototype.connect;
-              AudioNode.prototype.connect = function(dest) {
-                if (dest === ctx.destination && this !== analyser) {
-                  origConnect.call(this, analyser);
-                }
-                return origConnect.apply(this, arguments);
-              };
-            } catch (e) {}
-
+            audioContexts.push(ctx);
             return ctx;
           };
           WrappedAudioContext.prototype = OrigAudioContext.prototype;
@@ -1770,7 +1778,7 @@
         }
 
         function unlockAudio() {
-          contexts.forEach(function(ctx) {
+          audioContexts.forEach(function(ctx) {
             if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
               ctx.resume();
             }
